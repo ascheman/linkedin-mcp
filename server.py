@@ -83,8 +83,10 @@ def create_post(
     image_path: str = "",
     image_alt: str = "",
     mentions: str = "",
+    image_paths: str = "",
+    image_alts: str = "",
 ) -> str:
-    """Create a new LinkedIn post (text + optional image, max 3000 chars).
+    """Create a new LinkedIn post (text + optional image(s), max 3000 chars).
 
     Uses the legacy /v2/ugcPosts endpoint because the modern /rest/posts
     endpoint does not parse inline mention markup for member-authored
@@ -92,8 +94,13 @@ def create_post(
 
     Args:
         text: The post text (max 3000 chars).
-        image_path: Optional absolute path to an image file to attach.
-        image_alt: Alt text for the image (accessibility).
+        image_path: Optional absolute path to a single image file to attach.
+        image_alt: Alt text for the single image (accessibility).
+        image_paths: Optional newline-separated list of image paths to attach
+                     several images as one multi-image post. Takes precedence
+                     over image_path when set.
+        image_alts: Optional newline-separated list of alt texts, matched to
+                    image_paths by position.
         mentions: Optional JSON list of mentions to embed in the post
             text, e.g.
               '[{"text": "The Apache Software Foundation",
@@ -158,24 +165,34 @@ def create_post(
 
         # Optional image upload — uses the legacy /v2/assets API to fit
         # the ugcPosts schema (assets/uploadUrl + DigitalMediaAsset URN).
-        asset_urn = None
-        if image_path.strip():
-            asset_urn = _upload_image_legacy(image_path, author)
+        # Several images become a single multi-image post.
+        paths = (
+            [p.strip() for p in image_paths.splitlines() if p.strip()]
+            if image_paths.strip()
+            else ([image_path.strip()] if image_path.strip() else [])
+        )
+        alts = image_alts.split("\n") if image_paths.strip() else [image_alt]
+
+        media = []
+        for i, path in enumerate(paths):
+            asset_urn = _upload_image_legacy(path, author)
+            alt = alts[i].strip() if i < len(alts) else ""
+            media.append({
+                "status": "READY",
+                "media": asset_urn,
+                "title": {"text": alt or "Image"},
+                "description": {"text": alt or ""},
+            })
 
         share_content = {
             "shareCommentary": {
                 "text": text,
                 "attributes": attributes,
             },
-            "shareMediaCategory": "IMAGE" if asset_urn else "NONE",
+            "shareMediaCategory": "IMAGE" if media else "NONE",
         }
-        if asset_urn:
-            share_content["media"] = [{
-                "status": "READY",
-                "media": asset_urn,
-                "title": {"text": image_alt or "Image"},
-                "description": {"text": image_alt or ""},
-            }]
+        if media:
+            share_content["media"] = media
 
         post_body = {
             "author": author,

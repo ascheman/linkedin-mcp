@@ -7,7 +7,7 @@ create, read, and delete LinkedIn posts via LinkedIn's REST API.
 
 | Tool | Description |
 |---|---|
-| `create_post` | Publish a post (text + optional image, max 3000 chars) |
+| `create_post` | Publish a post (text + optional image(s), max 3000 chars) |
 | `delete_post` | Delete a post by URN |
 | `get_post` | Fetch a single post by URN |
 | `get_my_posts` | Fetch own recent posts |
@@ -15,6 +15,13 @@ create, read, and delete LinkedIn posts via LinkedIn's REST API.
 
 **Note:** LinkedIn posts cannot be edited via API.
 To correct a post, delete and re-post.
+
+### Images
+
+`create_post` accepts a single image (`image_path` / `image_alt`) or several
+images as one multi-image post via `image_paths` / `image_alts` —
+newline-separated lists with alt texts matched by position. Each image is
+uploaded through the legacy `/v2/assets` flow and attached to the post.
 
 ### Mentions
 
